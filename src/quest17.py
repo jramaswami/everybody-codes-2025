@@ -5,7 +5,6 @@ Quest 17
 
 import collections
 import math
-import heapq
 from typing import List
 
 
@@ -82,55 +81,51 @@ def solve3(input_path):
             if inbounds(x0, y0):
                 yield(x0, y0)
 
-
-    def bfs_left(grid_, dist):
-        wall = [(x, Yv) for x in range(Xv, len(grid[0]))]
-        dist[(Xs, Ys)] = 0
+    def bfs(grid_):
+        # key: x, y, winding number
+        dist = collections.defaultdict(lambda: math.inf)
+        dist[(Xs, Ys, 0)] = 0
         queue = collections.deque()
-        queue.append((Xs, Ys))
+        queue.append((Xs, Ys, 0))
         while queue:
-            x, y = queue.popleft()
-            d = dist[(x, y)]
+            x, y, w = queue.popleft()
+            key = (x, y, w)
             for x0, y0 in neighbors(x, y):
-                d0 = grid_[y0][x0]
-                if (x0, y0) not in wall and d + d0 < dist[(x0, y0)]:
-                    dist[(x0, y0)] = d + d0
-                    queue.append((x0, y0))
+                # If we are crossing our ray, adjust the winding number
+                if x0 > Xv and y == Yv - 1 and y0 == Yv:
+                    # Heading down, subtract 1
+                    w0 = w - 1
+                elif x0 > Xv and y == Yv and y0 == Yv - 1:
+                    # Heading up
+                    w0 = w + 1
+                else:
+                    w0 = w
 
-    def bfs_right(grid_, dist):
-        wall = [(x, Yv) for x in range(0, Xv+1)]
-        dist[(Xs, Ys)] = 0
-        queue = collections.deque()
-        queue.append((Xs, Ys))
-        while queue:
-            x, y = queue.popleft()
-            d = dist[(x, y)]
-            for x0, y0 in neighbors(x, y):
-                d0 = grid_[y0][x0]
-                if (x0, y0) not in wall and d + d0 < dist[(x0, y0)]:
-                    dist[(x0, y0)] = d + d0
-                    queue.append((x0, y0))
+                if abs(w0) > 1:
+                    # Do not loop around more than once
+                    continue
+
+                key0 = (x0, y0, w0)
+                d0 = dist[key] + grid_[y0][x0]
+                if d0 < dist[key0]:
+                    dist[key0] = d0
+                    queue.append(key0)
+
+        result_key = (Xs, Ys, 1)
+        return dist[result_key]
 
     soln = (math.inf, math.inf)
     for R in range(1, max(len(grid), len(grid[0]))):
         # Burn
-        for Yc in range(len(grid)):
-            for Xc in range(len(grid[Yc])):
+        for Yc in range(max(Yv - R, 0), min(Yv + R + 1, len(grid))):
+            for Xc in range(max(Xv - R, 0), min(Xv + R + 1, len(grid[0]))):
                 if (Xv - Xc) * (Xv - Xc) + (Yv - Yc) * (Yv - Yc) <= R * R:
                     grid[Yc][Xc] = math.inf
 
-        # See what the shortest route is
-        round_min = math.inf
-        left_dist = collections.defaultdict(lambda: math.inf)
-        right_dist = collections.defaultdict(lambda: math.inf)
-        bfs_left(grid, left_dist)
-        bfs_right(grid, right_dist)
-        for y in range(Yv+1, len(grid)):
-                d = left_dist[(Xs, y)] + right_dist[(Xs, y)] - grid[y][Xs]
-                if d <= 30 * (R+1):
-                    print(R, d, R * d, (30 * (R+1)))
-                    round_min = min(d, round_min)
-        soln = min(soln, (round_min, R))
+        # Shortest Route
+        shortest_path = bfs(grid)
+        if shortest_path < 30 * (R+1):
+            soln = min(soln, (shortest_path, R))
 
     return soln[0] * soln[1]
 
