@@ -84,6 +84,7 @@ def solve3(input_path):
 
 
     def bfs_left(grid_, dist):
+        wall = [(x, Yv) for x in range(Xv, len(grid[0]))]
         dist[(Xs, Ys)] = 0
         queue = collections.deque()
         queue.append((Xs, Ys))
@@ -92,11 +93,12 @@ def solve3(input_path):
             d = dist[(x, y)]
             for x0, y0 in neighbors(x, y):
                 d0 = grid_[y0][x0]
-                if x0 <= Xs and d + d0 < dist[(x0, y0)]:
+                if (x0, y0) not in wall and d + d0 < dist[(x0, y0)]:
                     dist[(x0, y0)] = d + d0
                     queue.append((x0, y0))
 
     def bfs_right(grid_, dist):
+        wall = [(x, Yv) for x in range(0, Xv+1)]
         dist[(Xs, Ys)] = 0
         queue = collections.deque()
         queue.append((Xs, Ys))
@@ -105,7 +107,7 @@ def solve3(input_path):
             d = dist[(x, y)]
             for x0, y0 in neighbors(x, y):
                 d0 = grid_[y0][x0]
-                if x0 >= Xs and d + d0 < dist[(x0, y0)]:
+                if (x0, y0) not in wall and d + d0 < dist[(x0, y0)]:
                     dist[(x0, y0)] = d + d0
                     queue.append((x0, y0))
 
@@ -125,7 +127,8 @@ def solve3(input_path):
         bfs_right(grid, right_dist)
         for y in range(Yv+1, len(grid)):
                 d = left_dist[(Xs, y)] + right_dist[(Xs, y)] - grid[y][Xs]
-                if d < 30 * (R+1):
+                if d <= 30 * (R+1):
+                    print(R, d, R * d, (30 * (R+1)))
                     round_min = min(d, round_min)
         soln = min(soln, (round_min, R))
 
@@ -144,9 +147,6 @@ def main():
     print('Solution 1 is', soln)
     soln = solve2('data/everybody_codes_e2025_q17_p2.txt')
     print('Solution 2 is', soln)
-    # INCORRECT 42069
-    # Your answer length is: correct
-    # The first character of your answer is: correct
     soln = solve3('data/everybody_codes_e2025_q17_p3.txt')
     print('Solution 3 is', soln)
     pyperclip.copy(soln)
