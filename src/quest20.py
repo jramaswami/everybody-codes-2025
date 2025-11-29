@@ -3,6 +3,9 @@ Quest 20
 """
 
 
+import collections
+import heapq
+import math
 from typing import List
 
 
@@ -34,10 +37,66 @@ def test_solve1():
     assert solve1('data/quest20_test1.txt') == 7
 
 
+def dijkstra(source, sink, graph):
+    distance = collections.defaultdict(lambda: math.inf)
+    distance[source] = 0
+    # (dist, row, col)
+    queue = []
+    heapq.heappush(queue, (0, source[0], source[1]))
+    while queue:
+        d, r, c = heapq.heappop(queue)
+        if d > distance[(r, c)]:
+            continue
+        for r0, c0 in graph[(r, c)]:
+            if distance[(r, c)] + 1 < distance[(r0, c0)]:
+                distance[(r0, c0)] = distance[(r, c)] + 1
+                heapq.heappush(queue, (distance[(r0, c0)], r0, c0))
+    return distance[sink]
+
+
+def solve2(input_path: str) -> int:
+    grid = read_input(input_path)
+
+    # Build graph
+    source = sink = None
+    graph = collections.defaultdict(set)
+    for r, row in enumerate(grid):
+        for c, _ in enumerate(row):
+            # Source and sink
+            if grid[r][c] == 'S':
+                source = (r, c)
+            if grid[r][c] == 'E':
+                sink = (r, c)
+            # Edges
+            if grid[r][c] in 'TES':
+                if c + 1 < len(grid[r]) and grid[r][c+1] in 'TES':
+                    graph[(r, c)].add((r, c+1))
+                    graph[(r, c+1)].add((r, c))
+                if r % 2 == 0 and c % 2 == 1:
+                    if r + 1 < len(grid) and grid[r+1][c] in 'TES':
+                        graph[(r, c)].add((r+1, c))
+                        graph[(r+1, c)].add((r, c))
+                if r % 2 == 1 and c % 2 == 0:
+                    if r + 1 < len(grid) and grid[r+1][c] in 'TES':
+                        graph[(r, c)].add((r+1, c))
+                        graph[(r+1, c)].add((r, c))
+
+    # Shortest path
+    assert source
+    assert sink
+    return dijkstra(source, sink, graph)
+
+
+def test_solve2():
+    assert solve2('data/quest20_test2.txt') == 32
+
+
 def main():
     import pyperclip
     soln = solve1('data/everybody_codes_e2025_q20_p1.txt')
     print('Solution 1 is', soln)
+    soln = solve2('data/everybody_codes_e2025_q20_p2.txt')
+    print('Solution 2 is', soln)
     pyperclip.copy(soln)
 
 
