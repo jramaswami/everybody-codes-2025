@@ -130,39 +130,24 @@ def test_rotate():
         assert rotate(grids[g]) == grids[h]
 
 
-def rotating_dijkstra(source, graph):
-    # key = (graph index, row, col)
-    distance = collections.defaultdict(lambda: math.inf)
-    distance[source] = 0
-    # (dist, graph index, row, col)
-    queue = []
-    heapq.heappush(queue, (0, 0, source[0], source[1]))
-    while queue:
-        d, g, r, c = heapq.heappop(queue)
-        if d > distance[(g, r, c)]:
-            continue
-        for h, r0, c0 in graph[(g, r, c)]:
-            if distance[(g, r, c)] + 1 < distance[(h, r0, c0)]:
-                distance[(h, r0, c0)] = distance[(g, r, c)] + 1
-                heapq.heappush(queue, (distance[(h, r0, c0)], h, r0, c0))
-    return distance
+def trineighbors(r, c, height, width):
+    ns = [(r, c)]
+    # Left
+    if c - 1 >= 0:
+        ns.append((r, c-1))
+    if c + 1 < width:
+        ns.append((r, c+1))
 
-
-def rotating_bfs(source, graph, grids):
-    # (graph index, row, col
-    visited = set()
-    visited.add(source)
-    # distance, graph index, row, col
-    queue = collections.deque()
-    queue.append((0, source[0], source[1], source[2]))
-    while queue:
-        d, g, r, c = queue.popleft()
-        if grids[g][r][c] == 'E':
-            return d
-        for h, r0, c0 in graph[(g, r, c)]:
-            if (h, r0, c0) not in visited:
-                visited.add((h, r0, c0))
-                queue.append((d + 1, h, r0, c0))
+    rp = r % 2
+    cp = c % 2
+    # Parity matches means up
+    if rp == cp:
+        if r - 1 >= 0:
+            ns.append((r-1, c))
+    else:
+        if r + 1 < height:
+            ns.append((r+1, c))
+    return ns
 
 
 def solve3(input_path: str) -> int:
@@ -172,35 +157,6 @@ def solve3(input_path: str) -> int:
     grid2 = rotate(grid1)
     grids = [grid0, grid1, grid2]
 
-    # Build graph, keeping in mind rotation
-    # graph[grid index, row, column] = [(grid index, row, column), ...]
-    graph = collections.defaultdict(set)
-    for g, curr_grid in enumerate(grids):
-        h = (g + 1) % len(grids)
-        next_grid = grids[h]
-        for r, row in enumerate(curr_grid):
-            for c, _ in enumerate(row):
-                # Edges
-                if curr_grid[r][c] in 'TES':
-                    # Jump right
-                    if c + 1 < len(next_grid[r]) and next_grid[r][c+1] in 'TES':
-                        graph[(g, r, c)].add((h, r, c+1))
-                    # Jump left
-                    if c - 1 >= 0 and next_grid[r][c-1] in 'TES':
-                        graph[(g, r, c)].add((h, r, c-1))
-                    # Jump down
-                    if (r % 2) != (c % 2):
-                        if r + 1 < len(next_grid) and next_grid[r+1][c] in 'TES':
-                            graph[(g, r, c)].add((h, r+1, c))
-                    # Jump up
-                    if (r % 2) == (c % 2):
-                        if r - 1 >= 0 and next_grid[r-1][c] in 'TES':
-                            graph[(g, r, c)].add((h, r-1, c))
-
-
-    for key, val in graph.items():
-        print(key, val)
-
     # Find source in graph 0
     source = None
     for r, row in enumerate(grids[0]):
@@ -208,19 +164,22 @@ def solve3(input_path: str) -> int:
             if val == 'S':
                 source = (0, r, c)
 
-    # Find sinks in all graphs
-    sinks = []
-    for g, grid in enumerate(grids):
-        for r, row in enumerate(grid):
-            for c, val in enumerate(row):
-                if val == 'E':
-                    sinks.append((g, r, c))
-
-    assert source
-    assert sinks
-
-    return rotating_bfs(source, graph, grids)
-
+    # BFS
+    height, width = len(grids[0]), len(grids[0][0])
+    visited = set()
+    queue = collections.deque()
+    visited.add(source)
+    queue.append((0, source[0], source[1], source[2]))
+    while queue:
+        d, g, r, c = queue.popleft()
+        if grids[g][r][c] == 'E':
+            return d
+        g0 = (g + 1) % len(grids)
+        for r0, c0 in trineighbors(r, c, height, width):
+            if (g0, r0, c0) in visited: continue
+            if grids[g0][r0][c0] not in 'TES': continue
+            visited.add((g0, r0, c0))
+            queue.append((d + 1, g0, r0, c0))
 
 
 def test_solve3():
@@ -233,6 +192,8 @@ def main():
     print('Solution 1 is', soln)
     soln = solve2('data/everybody_codes_e2025_q20_p2.txt')
     print('Solution 2 is', soln)
+    soln = solve3('data/everybody_codes_e2025_q20_p3.txt')
+    print('Solution 3 is', soln)
     pyperclip.copy(soln)
 
 
