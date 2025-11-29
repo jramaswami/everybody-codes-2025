@@ -91,6 +91,142 @@ def test_solve2():
     assert solve2('data/quest20_test2.txt') == 32
 
 
+def rotate_row(grid, init_column):
+    new_row = collections.deque()
+    r = 0
+    c = init_column
+    i = 0
+    while r < len(grid) and c < len(grid[r]):
+        if grid[r][c] == '.':
+            break
+        new_row.append(grid[r][c])
+        if i % 2 == 0:
+            c += 1
+        else:
+            r += 1
+        i += 1
+    while len(new_row) < len(grid[0]):
+        new_row.appendleft('.')
+        new_row.append('.')
+    return ''.join(reversed(new_row))
+
+
+def rotate(grid):
+    new_grid = []
+    width = len(grid[0])
+    for c in range(0, width, 2):
+        new_grid.append(rotate_row(grid, c))
+    return new_grid
+
+
+def test_rotate():
+    grids = []
+    for g in range(3):
+        grids.append(read_input(f'data/quest20_test3_grid{g}.txt'))
+
+    for g, _ in enumerate(grids):
+        h = (g + 1) % len(grids)
+        new_grid = rotate(grids[g])
+        assert rotate(grids[g]) == grids[h]
+
+
+def rotating_dijkstra(source, graph):
+    # key = (graph index, row, col)
+    distance = collections.defaultdict(lambda: math.inf)
+    distance[source] = 0
+    # (dist, graph index, row, col)
+    queue = []
+    heapq.heappush(queue, (0, 0, source[0], source[1]))
+    while queue:
+        d, g, r, c = heapq.heappop(queue)
+        if d > distance[(g, r, c)]:
+            continue
+        for h, r0, c0 in graph[(g, r, c)]:
+            if distance[(g, r, c)] + 1 < distance[(h, r0, c0)]:
+                distance[(h, r0, c0)] = distance[(g, r, c)] + 1
+                heapq.heappush(queue, (distance[(h, r0, c0)], h, r0, c0))
+    return distance
+
+
+def rotating_bfs(source, graph, grids):
+    # (graph index, row, col
+    visited = set()
+    visited.add(source)
+    # distance, graph index, row, col
+    queue = collections.deque()
+    queue.append((0, source[0], source[1], source[2]))
+    while queue:
+        d, g, r, c = queue.popleft()
+        if grids[g][r][c] == 'E':
+            return d
+        for h, r0, c0 in graph[(g, r, c)]:
+            if (h, r0, c0) not in visited:
+                visited.add((h, r0, c0))
+                queue.append((d + 1, h, r0, c0))
+
+
+def solve3(input_path: str) -> int:
+    # Read and create three grids
+    grid0 = read_input(input_path)
+    grid1 = rotate(grid0)
+    grid2 = rotate(grid1)
+    grids = [grid0, grid1, grid2]
+
+    # Build graph, keeping in mind rotation
+    # graph[grid index, row, column] = [(grid index, row, column), ...]
+    graph = collections.defaultdict(set)
+    for g, curr_grid in enumerate(grids):
+        h = (g + 1) % len(grids)
+        next_grid = grids[h]
+        for r, row in enumerate(curr_grid):
+            for c, _ in enumerate(row):
+                # Edges
+                if curr_grid[r][c] in 'TES':
+                    # Jump right
+                    if c + 1 < len(next_grid[r]) and next_grid[r][c+1] in 'TES':
+                        graph[(g, r, c)].add((h, r, c+1))
+                    # Jump left
+                    if c - 1 >= 0 and next_grid[r][c-1] in 'TES':
+                        graph[(g, r, c)].add((h, r, c-1))
+                    # Jump down
+                    if (r % 2) != (c % 2):
+                        if r + 1 < len(next_grid) and next_grid[r+1][c] in 'TES':
+                            graph[(g, r, c)].add((h, r+1, c))
+                    # Jump up
+                    if (r % 2) == (c % 2):
+                        if r - 1 >= 0 and next_grid[r-1][c] in 'TES':
+                            graph[(g, r, c)].add((h, r-1, c))
+
+
+    for key, val in graph.items():
+        print(key, val)
+
+    # Find source in graph 0
+    source = None
+    for r, row in enumerate(grids[0]):
+        for c, val in enumerate(row):
+            if val == 'S':
+                source = (0, r, c)
+
+    # Find sinks in all graphs
+    sinks = []
+    for g, grid in enumerate(grids):
+        for r, row in enumerate(grid):
+            for c, val in enumerate(row):
+                if val == 'E':
+                    sinks.append((g, r, c))
+
+    assert source
+    assert sinks
+
+    return rotating_bfs(source, graph, grids)
+
+
+
+def test_solve3():
+    assert solve3('data/quest20_test3_grid0.txt') == 23
+
+
 def main():
     import pyperclip
     soln = solve1('data/everybody_codes_e2025_q20_p1.txt')
